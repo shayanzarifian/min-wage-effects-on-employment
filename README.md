@@ -1,6 +1,6 @@
 # Minimum wages and restaurant employment
 
-How much does a minimum wage estimate change when neighboring counties become the comparison group? This independent Python replication uses the public archive for Dube, Lester, and Reich (2010) to reproduce two restaurant employment estimates and trace how the coefficient changes across four comparison designs.
+How much does a minimum wage estimate change when neighboring counties become the comparison group? This independent Python replication uses the public archive for Dube, Lester, and Reich (2010) to reproduce restaurant employment estimates from Table 2 and trace how the coefficient changes across four comparison designs.
 
 ![Four estimates with 95% confidence intervals. The employment elasticity moves from −0.177 for all counties to +0.016 for within-pair comparisons.](figures/border-pair-estimates.png)
 
@@ -23,12 +23,14 @@ On Windows PowerShell, activate the environment with `.\.venv\Scripts\Activate.p
 
 ## Published benchmarks
 
-Both benchmarks regress log restaurant employment on log minimum wage. The coefficient is an elasticity.
+The estimates below regress log restaurant employment on log minimum wage. The coefficient is an elasticity. Figure steps 1, 3, and 4 reproduce published specifications. Step 2 adds the one-row-per-county-quarter estimate for the eligible border sample.
 
-| Table 2 specification | Published coefficient (SE) | Reproduced coefficient (SE) | Regression rows |
-| --- | ---: | ---: | ---: |
-| (1) All counties, population control | −0.211 (0.095) | −0.210913 (0.094585) | 91,080 |
-| (6) Border pairs, population and private employment controls | +0.016 (0.098) | +0.016481 (0.098258) | 70,582 |
+| Table 2 specification | Figure step | Published coefficient | Reproduced coefficient | Regression rows |
+| --- | --- | ---: | ---: | ---: |
+| (1) All counties, population control only | Separate benchmark | −0.211 | −0.210913 | 91,080 |
+| (1) All counties, both controls | 1 | −0.176 | −0.176536 | 91,061 |
+| (5) Stacked border pairs, common quarter effects, both controls | 3 | −0.112 | −0.111798 | 70,582 |
+| (6) Stacked border pairs, pair-by-quarter effects, both controls | 4 | +0.016 | +0.016481 | 70,582 |
 
 ## How the estimate moves
 
@@ -41,7 +43,13 @@ All four stages control for log county population and log private-sector employm
 | Count each county-quarter once per pair, quarter fixed effects | 70,582 | −0.1118 | +0.0039 | [−0.264, +0.041] |
 | Compare neighbors within each pair and quarter | 70,582 | +0.0165 | +0.1283 | [−0.176, +0.209] |
 
-The initial restriction matches eligible observations by county and quarter while keeping the national file’s county residuals. San Francisco appears in both files but has state code 06 in the national file and 99 in the border file, where the authors account for its city minimum wage. Matching on county and quarter retains all 66 San Francisco observations. Using one row per county-quarter from the border file gives the same coefficient as the matched national sample. Stacking the border file by pair then gives more weight to counties that belong to multiple pairs. The last stage holds the rows and weights fixed and replaces quarter fixed effects with pair-by-quarter fixed effects. A pair-quarter with one usable observation contributes no identifying variation to that stage. Changes are differences between point estimates calculated before rounding. The plotted intervals are for the individual estimates.
+The initial restriction matches eligible observations by county and quarter while keeping the national file’s county residuals. San Francisco appears in both files but has state code 06 in the national file and 99 in the border file, where the authors account for its city minimum wage. Matching on county and quarter retains all 66 San Francisco observations. Using one row per county-quarter from the border file gives the same coefficient as the matched national sample. The last stage holds the rows and weights fixed and replaces quarter fixed effects with pair-by-quarter fixed effects. A pair-quarter with one usable observation contributes no identifying variation to that stage. Changes are differences between point estimates calculated before rounding.
+
+### What the weighting check adds
+
+The paper already compares steps 3 and 4 on the same stacked border rows. We add step 2 and use it to quantify the effect of repeating county-quarters under common quarter effects. Counting each county-quarter once gives **−0.1157**. Counting it once per eligible pair gives **−0.1118**, a change of **+0.0039**. Switching to pair-by-quarter effects on the stacked rows moves the estimate by **+0.1283**, the largest shift in this sequence.
+
+This is an independent replication with a focused sensitivity check for the original sample and specification. The plotted intervals describe uncertainty in each coefficient. The changes between estimates are descriptive. Earlier work also addressed repeated counties by weighting observations inversely by their number of pair appearances. [Addison, Blackburn, and Cotti, section III](https://www.econstor.eu/bitstream/10419/68513/1/734400705.pdf#page=17)
 
 <details>
 <summary>Sample and inference details</summary>
