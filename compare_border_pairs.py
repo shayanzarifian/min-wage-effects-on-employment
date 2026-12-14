@@ -17,9 +17,17 @@ FIGURE_PATH = Path(__file__).resolve().parent / "figures" / "border-pair-estimat
 NORMAL_95 = 1.96
 
 
-def fit(sample, fixed_effects, border_clusters=False):
+def fit(sample, fixed_effects, border_clusters=False, weights=None):
     groups = sample.groupby(fixed_effects)
-    adjusted = sample[CONTROLS] - groups[CONTROLS].transform("mean")
+    if weights is None:
+        adjusted = sample[CONTROLS] - groups[CONTROLS].transform("mean")
+    else:
+        group_keys = [sample[key] for key in fixed_effects]
+        weight_totals = weights.groupby(group_keys).transform("sum")
+        weighted_sums = sample[CONTROLS].mul(weights, axis=0).groupby(group_keys).transform("sum")
+        weighted_means = weighted_sums.div(weight_totals, axis=0)
+        # Scaling both sides by sqrt(weight) yields WLS scores for the cluster covariance.
+        adjusted = (sample[CONTROLS] - weighted_means).mul(np.sqrt(weights), axis=0)
     outcome = adjusted[CONTROLS[0]].to_numpy()
     regressors = adjusted[CONTROLS[1:]].to_numpy()
     coefficients = np.linalg.lstsq(regressors, outcome, rcond=None)[0]
@@ -50,21 +58,6 @@ def fit(sample, fixed_effects, border_clusters=False):
     )
 
 
-def inverse_pair_weighted_estimate(sample):
-    pair_counts = sample.groupby(COUNTY_QUARTER)["pair_id"].transform("nunique")
-    weights = 1.0 / pair_counts
-    pair_quarter = [sample[key] for key in PAIR_QUARTER]
-    weight_totals = weights.groupby(pair_quarter).transform("sum")
-    weighted_sums = sample[CONTROLS].mul(weights, axis=0).groupby(pair_quarter).transform("sum")
-    weighted_means = weighted_sums.div(weight_totals, axis=0)
-
-    # Absorb the fixed effects using weighted means, then solve weighted least squares.
-    adjusted = (sample[CONTROLS] - weighted_means).mul(np.sqrt(weights), axis=0)
-    outcome = adjusted[CONTROLS[0]].to_numpy()
-    regressors = adjusted[CONTROLS[1:]].to_numpy()
-    return np.linalg.lstsq(regressors, outcome, rcond=None)[0][0]
-
-
 def save_figure(labels, estimates, standard_errors):
     figure = Figure(figsize=(9.2, 4.2), facecolor="white", layout="constrained")
     axis = figure.subplots()
@@ -72,11 +65,12 @@ def save_figure(labels, estimates, standard_errors):
     axis.axvline(0, color="#64748b", linestyle="--", linewidth=1, zorder=1)
     axis.grid(axis="x", color="#e2e8f0", linewidth=0.8)
     axis.set_axisbelow(True)
-    axis.plot(estimates, rows, color="#94a3b8", linewidth=1.1, zorder=2)
+    axis.plot(estimates[:-1], rows[:-1], color="#94a3b8", linewidth=1.1, zorder=2)
     for row, estimate, se in zip(rows, estimates, standard_errors):
-        color = "#0f766e" if row == rows[-1] else "#334e68"
+        color = "#0f766e" if row >= rows[-2] else "#334e68"
+        marker = "D" if row == rows[-1] else "o"
         axis.errorbar(
-            estimate, row, xerr=NORMAL_95 * se, fmt="o", color=color,
+            estimate, row, xerr=NORMAL_95 * se, fmt=marker, color=color,
             elinewidth=1.9, capsize=4, markersize=7, zorder=3,
         )
         axis.text(1.02, row, f"{estimate:+.3f}", transform=axis.get_yaxis_transform(),
@@ -84,11 +78,12 @@ def save_figure(labels, estimates, standard_errors):
     axis.set_yticks(rows, labels)
     axis.set_ylim(len(rows) - 0.5, -0.5)
     axis.set_xticks(np.arange(-0.4, 0.3, 0.1), ["−0.4", "−0.3", "−0.2", "−0.1", "0", "+0.1", "+0.2"])
-    axis.set_xlim(-0.41, 0.24)
+    right_bound = max(0.24, estimates[-1] + NORMAL_95 * standard_errors[-1] + 0.02)
+    axis.set_xlim(-0.41, right_bound)
     axis.tick_params(axis="both", length=0, pad=7, colors="#334155")
     axis.spines[["top", "right", "left", "bottom"]].set_visible(False)
     axis.set_xlabel("Restaurant employment elasticity", labelpad=10, color="#334155")
-    axis.set_title("Minimum wage estimates across four comparison designs",
+    axis.set_title("Minimum wage estimates by comparison design and weighting",
                    loc="left", fontsize=13, fontweight="bold", pad=12)
     FIGURE_PATH.parent.mkdir(exist_ok=True)
     figure.savefig(FIGURE_PATH, dpi=180)
@@ -145,14 +140,21 @@ def main():
     print(f"Preferred SE with additional cluster-count correction: {cluster_adjusted_se:.6f}")
     if (round(estimate, 3), round(se, 3)) != (0.016, 0.098):
         raise SystemExit("The rounded preferred result differs from Table 2.")
-    weighted_estimate = inverse_pair_weighted_estimate(border_sample)
-    print(f"Preferred coefficient with inverse pair-count weights: {weighted_estimate:+.6f}")
+    pair_counts = border_sample.groupby(COUNTY_QUARTER)["pair_id"].transform("nunique")
+    weighted_estimate, weighted_se, _ = fit(
+        border_sample, PAIR_QUARTER, border_clusters=True, weights=1.0 / pair_counts
+    )
+    print(f"Preferred coefficient with inverse pair-count weights: {weighted_estimate:+.6f}"
+          f" (SE {weighted_se:.6f}, 95% CI "
+          f"[{weighted_estimate - NORMAL_95 * weighted_se:+.6f}, "
+          f"{weighted_estimate + NORMAL_95 * weighted_se:+.6f}])")
     print(f"Change from the unweighted preferred estimate: {weighted_estimate - estimate:+.6f}")
     save_figure(
         ["All counties", "Restrict to border counties",
-         "Count a county once per pair", "Compare neighbors within each pair"],
-        estimates,
-        standard_errors,
+         "Count a county once per pair", "Within pair, unweighted",
+         "Within pair, inverse pair weights"],
+        [*estimates, weighted_estimate],
+        [*standard_errors, weighted_se],
     )
 
 
