@@ -11,6 +11,8 @@ from replicate import MEMBER, VARIABLES, balanced_sample, read_panel
 BORDER_MEMBER = "minwage_dubeRESTAT/QCEWindustry_minwage_contig.dta"
 CONTROLS = [*VARIABLES, "lnemp_TOT"]
 KEYS = ["county", "period", "state_fips"]
+COUNTY_QUARTER = ["county", "period"]
+PAIR_QUARTER = ["pair_id", "period"]
 FIGURE_PATH = Path(__file__).resolve().parent / "figures" / "border-pair-estimates.png"
 NORMAL_95 = 1.96
 
@@ -46,6 +48,21 @@ def fit(sample, fixed_effects, border_clusters=False):
     return coefficients[0], np.sqrt(df_correction * variance), np.sqrt(
         df_correction * cluster_adjusted_variance
     )
+
+
+def inverse_pair_weighted_estimate(sample):
+    pair_counts = sample.groupby(COUNTY_QUARTER)["pair_id"].transform("nunique")
+    weights = 1.0 / pair_counts
+    pair_quarter = [sample[key] for key in PAIR_QUARTER]
+    weight_totals = weights.groupby(pair_quarter).transform("sum")
+    weighted_sums = sample[CONTROLS].mul(weights, axis=0).groupby(pair_quarter).transform("sum")
+    weighted_means = weighted_sums.div(weight_totals, axis=0)
+
+    # Absorb the fixed effects using weighted means, then solve weighted least squares.
+    adjusted = (sample[CONTROLS] - weighted_means).mul(np.sqrt(weights), axis=0)
+    outcome = adjusted[CONTROLS[0]].to_numpy()
+    regressors = adjusted[CONTROLS[1:]].to_numpy()
+    return np.linalg.lstsq(regressors, outcome, rcond=None)[0][0]
 
 
 def save_figure(labels, estimates, standard_errors):
@@ -89,14 +106,13 @@ def main():
 
     if border_sample.duplicated(["pair_id", "county", "period"]).any():
         raise ValueError("Unexpected duplicate county within a pair-quarter.")
-    county_quarter = ["county", "period"]
-    duplicates = border_sample.groupby(county_quarter)[CONTROLS].nunique()
+    duplicates = border_sample.groupby(COUNTY_QUARTER)[CONTROLS].nunique()
     if duplicates.gt(1).any().any():
         raise ValueError("Repeated county-quarter rows disagree on regression inputs.")
     # San Francisco has different state codes in the two source files.
-    border_county_quarters = border_sample[county_quarter].drop_duplicates()
+    border_county_quarters = border_sample[COUNTY_QUARTER].drop_duplicates()
     national_on_border = national_sample.merge(
-        border_county_quarters, on=county_quarter, validate="one_to_one"
+        border_county_quarters, on=COUNTY_QUARTER, validate="one_to_one"
     )
     if len(national_on_border) != len(border_county_quarters):
         raise ValueError("Eligible border county-quarters are missing from the national sample.")
@@ -105,7 +121,7 @@ def main():
         ("1. All counties, quarter FE", national_sample, ["period"], False),
         ("2. Restrict all-county file to border keys", national_on_border, ["period"], False),
         ("3. Border pair rows, quarter FE", border_sample, ["period"], True),
-        ("4. Border pair rows, pair-by-quarter FE", border_sample, ["pair_id", "period"], True),
+        ("4. Border pair rows, pair-by-quarter FE", border_sample, PAIR_QUARTER, True),
     ]
     print("Design                                      Rows  Counties  Estimate     Delta        SE       95% CI")
     previous = None
@@ -129,6 +145,9 @@ def main():
     print(f"Preferred SE with additional cluster-count correction: {cluster_adjusted_se:.6f}")
     if (round(estimate, 3), round(se, 3)) != (0.016, 0.098):
         raise SystemExit("The rounded preferred result differs from Table 2.")
+    weighted_estimate = inverse_pair_weighted_estimate(border_sample)
+    print(f"Preferred coefficient with inverse pair-count weights: {weighted_estimate:+.6f}")
+    print(f"Change from the unweighted preferred estimate: {weighted_estimate - estimate:+.6f}")
     save_figure(
         ["All counties", "Restrict to border counties",
          "Count a county once per pair", "Compare neighbors within each pair"],

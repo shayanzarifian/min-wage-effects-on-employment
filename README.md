@@ -45,11 +45,13 @@ All four stages control for log county population and log private-sector employm
 
 The initial restriction matches eligible observations by county and quarter while keeping the national file’s county residuals. San Francisco appears in both files but has state code 06 in the national file and 99 in the border file, where the authors account for its city minimum wage. Matching on county and quarter retains all 66 San Francisco observations. Using one row per county-quarter from the border file gives the same coefficient as the matched national sample. The last stage holds the rows and weights fixed and replaces quarter fixed effects with pair-by-quarter fixed effects. A pair-quarter with one usable observation contributes no identifying variation to that stage. Changes are differences between point estimates calculated before rounding.
 
-### What the weighting check adds
+### What the weighting checks add
 
 The paper already compares steps 3 and 4 on the same stacked border rows. We add step 2 and use it to quantify the effect of repeating county-quarters under common quarter effects. Counting each county-quarter once gives **−0.1157**. Counting it once per eligible pair gives **−0.1118**, a change of **+0.0039**. Switching to pair-by-quarter effects on the stacked rows moves the estimate by **+0.1283**, the largest shift in this sequence.
 
-This is an independent replication with a focused sensitivity check for the original sample and specification. The plotted intervals describe uncertainty in each coefficient. The changes between estimates are descriptive. Earlier work also addressed repeated counties by weighting observations inversely by their number of pair appearances. [Addison, Blackburn, and Cotti, section III](https://www.econstor.eu/bitstream/10419/68513/1/734400705.pdf#page=17)
+We also rerun the preferred pair-by-quarter model on the same 70,582 rows, keeping the controls and county demeaning fixed. A county-quarter that appears in `k` eligible pairs receives weight `1/k` in each, so its row weights sum to one before absorbing the pair-by-quarter effects. We use those weights both to absorb the fixed effects and to fit the regression. The elasticity moves from **+0.01648 to +0.01728**, a change of **+0.00080**. The preferred point estimate barely changes under this reweighting.
+
+These are descriptive sensitivity checks for the original sample and specifications. The plotted intervals describe uncertainty in each figure coefficient. The inverse pair-count check reports a point estimate. Earlier work also addressed repeated counties by weighting observations inversely by their number of pair appearances. [Addison, Blackburn, and Cotti, section III](https://www.econstor.eu/bitstream/10419/68513/1/734400705.pdf#page=17)
 
 <details>
 <summary>Sample and inference details</summary>
