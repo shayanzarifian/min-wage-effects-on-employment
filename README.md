@@ -1,8 +1,8 @@
 # Minimum wages and restaurant employment
 
-How much does a minimum wage estimate change when neighboring counties become the comparison group? This independent Python replication uses the public archive for Dube, Lester, and Reich (2010) to reproduce two restaurant employment estimates and trace how the coefficient changes across five comparison designs.
+How much does a minimum wage estimate change when neighboring counties become the comparison group? This independent Python replication uses the public archive for Dube, Lester, and Reich (2010) to reproduce two restaurant employment estimates and trace how the coefficient changes across four comparison designs.
 
-![Five estimates with 95% confidence intervals. The employment elasticity moves from −0.177 for all counties to +0.016 for within-pair comparisons.](figures/border-pair-estimates.png)
+![Four estimates with 95% confidence intervals. The employment elasticity moves from −0.177 for all counties to +0.016 for within-pair comparisons.](figures/border-pair-estimates.png)
 
 **The largest shift comes from comparing neighbors within each border pair.** With the same observations and weights, the elasticity moves from **−0.112 to +0.016**. Repeating counties that belong to multiple pairs moves it by only **+0.004**. The preferred estimate’s approximate 95% confidence interval spans zero, from **−0.176 to +0.209**.
 
@@ -32,23 +32,22 @@ Both benchmarks regress log restaurant employment on log minimum wage. The coeff
 
 ## How the estimate moves
 
-All five stages control for log county population and log private-sector employment. The first row therefore uses a different control set from the population-only benchmark above.
+All four stages control for log county population and log private-sector employment. The first row therefore uses a different control set from the population-only benchmark above.
 
 | Comparison design | Rows | Elasticity | Change | Approx. 95% CI |
 | --- | ---: | ---: | ---: | ---: |
 | All-county file, quarter fixed effects | 91,061 | −0.1765 | — | [−0.364, +0.011] |
-| Restrict that file to eligible border county-quarters | 33,179 | −0.1299 | +0.0466 | [−0.272, +0.012] |
-| Use the authors’ border file, one row per county-quarter | 33,245 | −0.1157 | +0.0143 | [−0.258, +0.027] |
+| Restrict that file to eligible border county-quarters | 33,245 | −0.1157 | +0.0609 | [−0.251, +0.020] |
 | Count each county-quarter once per pair, quarter fixed effects | 70,582 | −0.1118 | +0.0039 | [−0.264, +0.041] |
 | Compare neighbors within each pair and quarter | 70,582 | +0.0165 | +0.1283 | [−0.176, +0.209] |
 
-The initial restriction holds the data source and county residuals fixed. Switching files adds 66 eligible county-quarters and uses county residuals calculated from the border file. Keeping all pair rows gives more weight to counties that belong to multiple pairs. The last stage holds the rows and weights fixed and replaces quarter fixed effects with pair-by-quarter fixed effects. A pair-quarter with one usable observation contributes no identifying variation to that stage. Changes are differences between point estimates calculated before rounding. The plotted intervals are for the individual estimates.
+The initial restriction matches eligible observations by county and quarter while keeping the national file’s county residuals. San Francisco appears in both files but has state code 06 in the national file and 99 in the border file, where the authors account for its city minimum wage. Matching on county and quarter retains all 66 San Francisco observations. Using one row per county-quarter from the border file gives the same coefficient as the matched national sample. Stacking the border file by pair then gives more weight to counties that belong to multiple pairs. The last stage holds the rows and weights fixed and replaces quarter fixed effects with pair-by-quarter fixed effects. A pair-quarter with one usable observation contributes no identifying variation to that stage. Changes are differences between point estimates calculated before rounding. The plotted intervals are for the individual estimates.
 
 <details>
 <summary>Sample and inference details</summary>
 
 - The scripts follow the authors’ `main analysis 11-6-09.do`: remove county means using the relevant archive file, apply the balance and complete-case restrictions, then absorb the time effects. The population-only all-county sample covers 1,380 counties and 66 quarters from 1990 Q1 to 2006 Q2. The preferred border model uses 504 counties and 754 pairs. The archive’s 70,620 eligible border rows fall to 70,582 when the private-sector control is required.
-- The population-only benchmark reports the unadjusted state-clustered standard error. The comparison uses normal-approximation intervals, with state clustering for the first three stages and state and border-segment clustering for the last two. The variance calculation counts the absorbed time effects in its degrees-of-freedom adjustment.
+- The population-only benchmark reports the unadjusted state-clustered standard error. The comparison uses normal-approximation intervals, with state clustering for the first two stages and state and border-segment clustering for the last two. The variance calculation counts the absorbed time effects in its degrees-of-freedom adjustment.
 - The exact historical Stata correction remains unverified. Additional cluster-count adjustments give standard errors of 0.095561 for the population-only benchmark and 0.099081 for the preferred border model. The controlled all-county coefficient rounds to −0.177 here and −0.176 in print.
 
 </details>

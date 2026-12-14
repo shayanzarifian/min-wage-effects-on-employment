@@ -71,7 +71,7 @@ def save_figure(labels, estimates, standard_errors):
     axis.tick_params(axis="both", length=0, pad=7, colors="#334155")
     axis.spines[["top", "right", "left", "bottom"]].set_visible(False)
     axis.set_xlabel("Restaurant employment elasticity", labelpad=10, color="#334155")
-    axis.set_title("Minimum wage estimates across five comparison designs",
+    axis.set_title("Minimum wage estimates across four comparison designs",
                    loc="left", fontsize=13, fontweight="bold", pad=12)
     FIGURE_PATH.parent.mkdir(exist_ok=True)
     figure.savefig(FIGURE_PATH, dpi=180)
@@ -89,20 +89,23 @@ def main():
 
     if border_sample.duplicated(["pair_id", "county", "period"]).any():
         raise ValueError("Unexpected duplicate county within a pair-quarter.")
-    duplicates = border_sample.groupby(KEYS)[CONTROLS].nunique()
+    county_quarter = ["county", "period"]
+    duplicates = border_sample.groupby(county_quarter)[CONTROLS].nunique()
     if duplicates.gt(1).any().any():
         raise ValueError("Repeated county-quarter rows disagree on regression inputs.")
-    border_once = border_sample.drop_duplicates(KEYS)
+    # San Francisco has different state codes in the two source files.
+    border_county_quarters = border_sample[county_quarter].drop_duplicates()
     national_on_border = national_sample.merge(
-        border_once[KEYS], on=KEYS, validate="one_to_one"
+        border_county_quarters, on=county_quarter, validate="one_to_one"
     )
+    if len(national_on_border) != len(border_county_quarters):
+        raise ValueError("Eligible border county-quarters are missing from the national sample.")
 
     stages = [
         ("1. All counties, quarter FE", national_sample, ["period"], False),
         ("2. Restrict all-county file to border keys", national_on_border, ["period"], False),
-        ("3. Switch to the authors' border file", border_once, ["period"], False),
-        ("4. Border pair rows, quarter FE", border_sample, ["period"], True),
-        ("5. Border pair rows, pair-by-quarter FE", border_sample, ["pair_id", "period"], True),
+        ("3. Border pair rows, quarter FE", border_sample, ["period"], True),
+        ("4. Border pair rows, pair-by-quarter FE", border_sample, ["pair_id", "period"], True),
     ]
     print("Design                                      Rows  Counties  Estimate     Delta        SE       95% CI")
     previous = None
@@ -127,7 +130,7 @@ def main():
     if (round(estimate, 3), round(se, 3)) != (0.016, 0.098):
         raise SystemExit("The rounded preferred result differs from Table 2.")
     save_figure(
-        ["All counties", "Restrict to border counties", "Use the authors’ border file",
+        ["All counties", "Restrict to border counties",
          "Count a county once per pair", "Compare neighbors within each pair"],
         estimates,
         standard_errors,
