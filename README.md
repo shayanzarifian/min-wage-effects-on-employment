@@ -17,9 +17,10 @@ python -m pip install -r requirements.txt
 python fetch_data.py
 python replicate.py
 python compare_border_pairs.py
+python pretrends.py
 ```
 
-On Windows PowerShell, activate the environment with `.\.venv\Scripts\Activate.ps1` and use `py -3` instead of `python3` if needed. Allow room for the 158 MB download and about 220 MB of temporary disk space for the data being read. The downloader verifies the archive’s SHA-256 checksum and reuses a verified copy on later runs. The two analysis scripts check their main results against the published values, and the comparison script regenerates the figure above.
+On Windows PowerShell, activate the environment with `.\.venv\Scripts\Activate.ps1` and use `py -3` instead of `python3` if needed. Allow room for the 158 MB download and about 220 MB of temporary disk space for the data being read. The downloader verifies the archive’s SHA-256 checksum and reuses a verified copy on later runs. The scripts check the replicated results against published values. The comparison and pre-trend scripts regenerate the two README figures.
 
 ## Published benchmarks
 
@@ -61,6 +62,20 @@ These are descriptive sensitivity checks for the original sample and specificati
 - The exact historical Stata correction remains unverified. Additional cluster-count adjustments give standard errors of 0.095561 for the population-only benchmark and 0.099081 for the preferred border model. The controlled all-county coefficient rounds to −0.177 here and −0.176 in print.
 
 </details>
+
+## Did employment diverge before minimum wage changes?
+
+We reproduce the restaurant-employment pre-trends in Table 3, specification (6), and rerun the diagnostic with inverse pair-count weights. Both versions use the same 64,200 border-pair rows, county demeaning, pair-by-quarter fixed effects, and log population control. The regression includes current log minimum wage and its 4- and 12-quarter leads. The reported four-quarter estimate is the sum of the two lead coefficients, following the authors’ code. We count pair appearances within the pre-trends estimation sample and hold the initial county demeaning fixed. [Published paper, Table 3](https://irle.berkeley.edu/wp-content/uploads/2010/11/Minimum-Wage-Effects-Across-State-Borders.pdf#page=10)
+
+![Unweighted and inverse pair-count weighted pre-trend estimates at 12 and 4 quarters before a minimum wage change, and the difference between those horizons. All 95% confidence intervals cross zero.](figures/border-pair-pretrends.png)
+
+| Diagnostic | Unweighted elasticity [95% CI] | Weighted elasticity [95% CI] |
+| --- | ---: | ---: |
+| 12 quarters before | +0.009 [−0.122, +0.140] | +0.020 [−0.116, +0.155] |
+| 4 quarters before | +0.050 [−0.288, +0.388] | +0.059 [−0.278, +0.396] |
+| Change from 12 to 4 quarters before | +0.041 [−0.222, +0.304] | +0.040 [−0.224, +0.303] |
+
+The unweighted coefficients and standard errors match the published values at three decimals. The approximate 95% intervals use the full covariance of the lead coefficients, two-way clustering by state and border segment, and cluster-count adjustments for each covariance component. Reweighting changes the estimated pre-trend between the two horizons by about **−0.001**. In both versions the intervals include zero and are wide enough to allow meaningful pre-policy divergence. The diagnostic gives little evidence of a pre-trend and has limited power to rule one out.
 
 ## Data and citation
 

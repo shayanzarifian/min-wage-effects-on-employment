@@ -18,32 +18,39 @@ NORMAL_95 = 1.96
 
 
 def fit(sample, fixed_effects, border_clusters=False, weights=None):
+    coefficients, covariance, adjusted_covariance = fit_model(
+        sample, CONTROLS[0], CONTROLS[1:], fixed_effects, border_clusters, weights
+    )
+    return coefficients[0], np.sqrt(covariance[0, 0]), np.sqrt(adjusted_covariance[0, 0])
+
+
+def fit_model(sample, outcome_name, regressor_names, fixed_effects, border_clusters, weights=None):
+    columns = [outcome_name, *regressor_names]
     groups = sample.groupby(fixed_effects)
     if weights is None:
-        adjusted = sample[CONTROLS] - groups[CONTROLS].transform("mean")
+        adjusted = sample[columns] - groups[columns].transform("mean")
     else:
         group_keys = [sample[key] for key in fixed_effects]
         weight_totals = weights.groupby(group_keys).transform("sum")
-        weighted_sums = sample[CONTROLS].mul(weights, axis=0).groupby(group_keys).transform("sum")
+        weighted_sums = sample[columns].mul(weights, axis=0).groupby(group_keys).transform("sum")
         weighted_means = weighted_sums.div(weight_totals, axis=0)
         # Scaling both sides by sqrt(weight) yields WLS scores for the cluster covariance.
-        adjusted = (sample[CONTROLS] - weighted_means).mul(np.sqrt(weights), axis=0)
-    outcome = adjusted[CONTROLS[0]].to_numpy()
-    regressors = adjusted[CONTROLS[1:]].to_numpy()
+        adjusted = (sample[columns] - weighted_means).mul(np.sqrt(weights), axis=0)
+    outcome = adjusted[outcome_name].to_numpy()
+    regressors = adjusted[regressor_names].to_numpy()
     coefficients = np.linalg.lstsq(regressors, outcome, rcond=None)[0]
     residuals = outcome - regressors @ coefficients
-    # Observation-level contributions to the variance of the minimum wage coefficient.
-    influence = (regressors @ np.linalg.inv(regressors.T @ regressors)[:, 0]) * residuals
-    scores = sample.assign(influence=influence)
+    influence = (regressors @ np.linalg.inv(regressors.T @ regressors)) * residuals[:, None]
+    scores = pd.DataFrame(influence, index=sample.index)
     residual_df = len(sample) - groups.ngroups - regressors.shape[1]
 
     def cluster_variance(keys):
-        totals = scores.groupby(keys)["influence"].sum()
+        totals = scores.groupby([sample[key] for key in keys]).sum().to_numpy()
         clusters = len(totals)
-        return totals @ totals, clusters
+        return totals.T @ totals, clusters
 
     state, state_count = cluster_variance(["state_fips"])
-    variance = state
+    variance = state.copy()
     cluster_adjusted_variance = state * state_count / (state_count - 1)
     if border_clusters:
         # Two-way clustering adds the two components and subtracts their overlap.
@@ -53,9 +60,17 @@ def fit(sample, fixed_effects, border_clusters=False, weights=None):
         cluster_adjusted_variance += segment * segment_count / (segment_count - 1)
         cluster_adjusted_variance -= joint * joint_count / (joint_count - 1)
     df_correction = (len(sample) - 1) / residual_df
-    return coefficients[0], np.sqrt(df_correction * variance), np.sqrt(
-        df_correction * cluster_adjusted_variance
-    )
+    return coefficients, df_correction * variance, df_correction * cluster_adjusted_variance
+
+
+def border_segments(pair_ids):
+    county_ids = pair_ids.str.split("-", expand=True)
+    states = county_ids.apply(lambda county_id: county_id.str[:2])
+    return states.min(axis=1) + "-" + states.max(axis=1)
+
+
+def inverse_pair_weights(sample):
+    return 1.0 / sample.groupby(COUNTY_QUARTER)["pair_id"].transform("nunique")
 
 
 def save_figure(labels, estimates, standard_errors):
@@ -95,9 +110,7 @@ def main():
     border = read_panel(BORDER_MEMBER, [*CONTROLS, *border_keys, "nonmissing_rest_both"])
     national_sample = balanced_sample(all_counties, CONTROLS, KEYS)
     border_sample = balanced_sample(border, CONTROLS, border_keys)
-    county_ids = border_sample["pair_id"].str.split("-", expand=True)
-    states = county_ids.apply(lambda county_id: county_id.str[:2])
-    border_sample["border_segment"] = states.min(axis=1) + "-" + states.max(axis=1)
+    border_sample["border_segment"] = border_segments(border_sample["pair_id"])
 
     if border_sample.duplicated(["pair_id", "county", "period"]).any():
         raise ValueError("Unexpected duplicate county within a pair-quarter.")
@@ -140,9 +153,8 @@ def main():
     print(f"Preferred SE with additional cluster-count correction: {cluster_adjusted_se:.6f}")
     if (round(estimate, 3), round(se, 3)) != (0.016, 0.098):
         raise SystemExit("The rounded preferred result differs from Table 2.")
-    pair_counts = border_sample.groupby(COUNTY_QUARTER)["pair_id"].transform("nunique")
     weighted_estimate, weighted_se, _ = fit(
-        border_sample, PAIR_QUARTER, border_clusters=True, weights=1.0 / pair_counts
+        border_sample, PAIR_QUARTER, border_clusters=True, weights=inverse_pair_weights(border_sample)
     )
     print(f"Preferred coefficient with inverse pair-count weights: {weighted_estimate:+.6f}"
           f" (SE {weighted_se:.6f}, 95% CI "
