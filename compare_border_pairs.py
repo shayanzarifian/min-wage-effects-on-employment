@@ -65,7 +65,7 @@ def save_figure(labels, estimates, standard_errors):
     axis.axvline(0, color="#64748b", linestyle="--", linewidth=1, zorder=1)
     axis.grid(axis="x", color="#e2e8f0", linewidth=0.8)
     axis.set_axisbelow(True)
-    axis.plot(estimates[:-1], rows[:-1], color="#94a3b8", linewidth=1.1, zorder=2)
+    axis.plot(estimates, rows, color="#94a3b8", linewidth=1.1, zorder=2)
     for row, estimate, se in zip(rows, estimates, standard_errors):
         color = "#0f766e" if row >= rows[-2] else "#334e68"
         marker = "D" if row == rows[-1] else "o"
