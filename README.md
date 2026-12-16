@@ -4,7 +4,13 @@ How much does a minimum wage estimate change when neighboring counties become th
 
 ![Four comparison designs and one weighting check with 95% confidence intervals. The within-pair estimate is +0.016 unweighted and +0.017 with inverse pair-count weights.](figures/border-pair-estimates.png)
 
-**The largest shift comes from comparing neighbors within each border pair.** With the same observations and weights, the elasticity moves from **−0.112 to +0.016**. Repeating counties that belong to multiple pairs moves it by only **+0.004**. The preferred estimate’s approximate 95% confidence interval spans zero, from **−0.176 to +0.209**.
+**The comparison group matters more than repeated-county weighting in this replication.** With the same border-pair rows and weights, switching to within-pair comparisons moves the elasticity from **−0.112 to +0.016**. Giving each county-quarter equal total weight then moves it by **+0.0008**. The preferred estimate’s approximate 95% confidence interval is **[−0.176, +0.209]**, which allows for both employment gains and losses.
+
+## Research design
+
+The preferred model compares restaurant employment in neighboring counties whose minimum wages change differently. County effects account for persistent differences. Pair-by-quarter effects absorb shocks shared by both counties in a given quarter. A causal interpretation requires that, conditional on the controls, the neighbors’ employment gap would have followed a similar path without the wage change. A shock specific to one side of the border or a spillover into its neighbor can undermine that comparison.
+
+This project reproduces the published specifications and adds an intermediate border-sample estimate and two inverse pair-count checks. The intermediate estimate separates the change from restricting the sample (**+0.0609**) from the change associated with repeating counties across pairs (**+0.0039**) along the sequence shown. The weighting checks test sensitivity in the preferred model and its pre-trend diagnostic.
 
 ## Reproduce from a fresh clone
 
@@ -65,7 +71,9 @@ These are descriptive sensitivity checks for the original sample and specificati
 
 ## Did employment diverge before minimum wage changes?
 
-We reproduce the restaurant-employment pre-trends in Table 3, specification (6), and rerun the diagnostic with inverse pair-count weights. Both versions use the same 64,200 border-pair rows, county demeaning, pair-by-quarter fixed effects, and log population control. The regression includes current log minimum wage and its 4- and 12-quarter leads. The reported four-quarter estimate is the sum of the two lead coefficients, following the authors’ code. We count pair appearances within the pre-trends estimation sample and hold the initial county demeaning fixed. [Published paper, Table 3](https://irle.berkeley.edu/wp-content/uploads/2010/11/Minimum-Wage-Effects-Across-State-Borders.pdf#page=10)
+We reproduce the restaurant-employment pre-trends in Table 3, specification (6), and rerun the diagnostic with inverse pair-count weights. Both versions use the same 64,200 border-pair rows, county demeaning, pair-by-quarter fixed effects, and log population control. We count pair appearances within this estimation sample and hold the initial county demeaning fixed. [Published paper, Table 3](https://irle.berkeley.edu/wp-content/uploads/2010/11/Minimum-Wage-Effects-Across-State-Borders.pdf#page=10)
+
+The regression relates current log employment to current log minimum wage and its 4- and 12-quarter leads. The raw coefficient on the 4-quarter lead measures how today’s fitted employment gap varies with the wage gap four quarters ahead, holding the current and 12-quarter gaps fixed. Following the authors’ code, the plotted 12-quarter estimate is the raw 12-quarter coefficient. The plotted 4-quarter estimate adds the two lead coefficients, so their difference is the raw 4-quarter coefficient. These horizons summarize the pooled lead regression.
 
 ![Unweighted and inverse pair-count weighted pre-trend estimates at 12 and 4 quarters before a minimum wage change, and the difference between those horizons. All 95% confidence intervals cross zero.](figures/border-pair-pretrends.png)
 
@@ -75,7 +83,7 @@ We reproduce the restaurant-employment pre-trends in Table 3, specification (6),
 | 4 quarters before | +0.050 [−0.288, +0.388] | +0.059 [−0.278, +0.396] |
 | Change from 12 to 4 quarters before | +0.041 [−0.222, +0.304] | +0.040 [−0.224, +0.303] |
 
-The unweighted coefficients and standard errors match the published values at three decimals. The approximate 95% intervals use the full covariance of the lead coefficients, two-way clustering by state and border segment, and cluster-count adjustments for each covariance component. Reweighting changes the estimated pre-trend between the two horizons by about **−0.001**. In both versions the intervals include zero and are wide enough to allow meaningful pre-policy divergence. The diagnostic gives little evidence of a pre-trend and has limited power to rule one out.
+The unweighted coefficients and standard errors match the published values at three decimals. The approximate 95% intervals use the full covariance of the lead coefficients, two-way clustering by state and border segment, and cluster-count adjustments for each covariance component. Reweighting changes the estimated pre-trend between the two horizons by about **−0.001**. The weighted interval for that contrast, **[−0.224, +0.303]**, includes zero and allows for meaningful divergence before the wage change. The diagnostic is stable under reweighting and gives limited reassurance about parallel trends.
 
 ## Data and citation
 
